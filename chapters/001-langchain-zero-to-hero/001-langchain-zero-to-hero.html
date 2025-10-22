@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LangChain 101: from Zero to Hero</title>
+<style>
+/* Theme and typography styles included */
+html.theme-dark { --gray-h:0; --gray-s:0%; --gray-l:61%; }
+html.theme-light { --gray-h:36; --gray-s:2%; --gray-l:46%; }
+:root { --padding-layout:0.6rem; --border-radii-layout:5px; --layout-max-width:1200px; }
+</style>
+</head>
+<body>
+
+<header>
+<nav class="navbar">
+<img src="/_next/image?url=https%3A%2F%2Fassets.super.so%2F0d43acc6-3340-4118-9744-d03a54c41788%2Fuploads%2Flogo%2Fdbd6aec7-1f93-44fd-8b25-4da83585158e.png&w=64&q=90" alt="Logo">
+<a href="https://github.com/activeloopai/deeplake">Star on GitHub</a>
+</nav>
+</header>
+
+<main>
+<h1>LangChain 101: from Zero to Hero</h1>
+
+<section>
+<h2>Introduction</h2>
+<p>Welcome to our quick guide on how to leverage the power of LangChain! This lesson will introduce you to various concepts and tools that can help you build your AI projects more effectively.</p>
+<p>We will cover a range of topics, including library installation, obtaining OpenAI credentials, generating predictions using a language model, constructing chains, incorporating memory, and utilizing vector databases.</p>
+</section>
+
+<section>
+<h2>Installation and API keys</h2>
+<p>Let's install the required packages with the following command:</p>
+<code>pip install langchain==0.0.208 deeplake==3.9.27 openai==0.27.8 tiktoken</code>
+<p>In order to access OpenAI's services, you must first obtain credentials by signing up on their website, completing the registration process, and creating an API key from your dashboard.</p>
+<ol>
+<li>If you don't have an account yet, create one by going to https://platform.openai.com/</li>
+<li>Fill out the registration form with your name, email address, and desired password</li>
+<li>OpenAI will send you a confirmation email with a link. Click on the link to confirm your account</li>
+<li>Verify your email account and provide a phone number for verification</li>
+<li>Log in to https://platform.openai.com/</li>
+<li>Navigate to the API key section at https://platform.openai.com/account/api-keys</li>
+<li>Click "Create new secret key" and give the key a recognizable name or ID</li>
+</ol>
+</section>
+
+<section>
+<h2>The LLMs</h2>
+<p>The fundamental component of LangChain involves invoking an LLM with a specific input.</p>
+<pre><code class="language-python">
+from langchain.llms import OpenAI
+</code></pre>
+<p>The temperature parameter in OpenAI models manages the randomness of the output. When set to 0, the output is mostly predetermined. At 1.0, the output can be inconsistent. For creative tasks, a temperature between 0.70 and 0.90 offers balance.</p>
+<pre><code class="language-python">
+llm = OpenAI(model="gpt-3.5-turbo-instruct", temperature=0.9)
+</code></pre>
+<pre><code class="language-python">
+text = "Suggest a personalized workout routine for someone looking to improve cardiovascular endurance and prefers outdoor activities."
+print(llm(text))
+</code></pre>
+<p>Output example:</p>
+<pre><code>
+1) Monday: Jog for 30 minutes outside
+2) Tuesday: 30 minutes of jumping jacks
+3) Wednesday: 30 minutes of running stairs
+4) Thursday: 30 minutes of sprints
+5) Friday: 30 minutes of jogging on an inclined treadmill
+6) Saturday: 30 minutes of interval training
+7) Sunday: Walk for 30 minutes
+</code></pre>
+</section>
+
+<section>
+<h2>The Chains</h2>
+<p>In LangChain, a chain is an end-to-end wrapper around multiple individual components. The most commonly used type is the LLMChain, which consists of a PromptTemplate, a model, and an optional output parser.</p>
+<p>The LLMChain works as follows:</p>
+<ol>
+<li>Takes (multiple) input variables</li>
+<li>Uses the PromptTemplate to format input variables into a prompt</li>
+<li>Passes the formatted prompt to the model (LLM or ChatModel)</li>
+<li>If an output parser is provided, uses it to parse the output into final format</li>
+</ol>
+<pre><code class="language-python">
+from langchain.prompts import PromptTemplate
+from langchain.llms import OpenAI
+from langchain.chains import LLMChain
+
+llm = OpenAI(model="gpt-3.5-turbo-instruct", temperature=0.9)
+prompt = PromptTemplate(
+    input_variables=["product"],
+    template="What is a good name for a company that makes {product}?",
+)
+
+chain = LLMChain(llm=llm, prompt=prompt)
+print(chain.run("eco-friendly water bottles"))
+</code></pre>
+<p>Output:</p>
+<pre><code>
+Eco-Pure Water Bottles.
+</code></pre>
+</section>
+
+<section>
+<h2>The Memory</h2>
+<p>In LangChain, Memory refers to the mechanism that stores and manages conversation history between a user and the AI. Memory such as ConversationBufferMemory acts as a wrapper around ChatMessageHistory.</p>
+<pre><code class="language-python">
+from langchain.llms import OpenAI
+from langchain.chains import ConversationChain
+from langchain.memory import ConversationBufferMemory
+
+llm = OpenAI(model="gpt-3.5-turbo-instruct", temperature=0)
+conversation = ConversationChain(
+    llm=llm,
+    verbose=True,
+    memory=ConversationBufferMemory()
+)
+
+conversation.predict(input="Tell me about yourself.")
+conversation.predict(input="What can you do?")
+conversation.predict(input="How can you help me with data analysis?")
+print(conversation)
+</code></pre>
+<p>Sample output shows the conversation history being maintained throughout interactions.</p>
+</section>
+
+<section>
+<h2>Deep Lake VectorStore</h2>
+<p>Deep Lake provides storage for embeddings and their corresponding metadata. It enables hybrid searches and integrates with LangChain.</p>
+<p>Advantages of Deep Lake:</p>
+<ul>
+<li>Multimodal: stores texts, images, audio, video with vector representations</li>
+<li>Serverless: create and manage cloud datasets without database instances</li>
+<li>Data loader creation for fine-tuning ML models with PyTorch and TensorFlow</li>
+</ul>
+<p>Setup steps for Activeloop registration:</p>
+<ol>
+<li>Sign up for an account on Activeloop's platform</li>
+<li>Click "Create API token" button on your homepage</li>
+<li>Set token name and expiration date in the popup</li>
+<li>Copy your new API token from the green banner confirmation</li>
+</ol>
+<pre><code class="language-python">
+import os
+os.environ["ACTIVELOOP_TOKEN"] = "&lt;YOUR-ACTIVELOOP-TOKEN&gt;"
+</code></pre>
+<p>Install Deep Lake:</p>
+<pre><code>
+!pip install deeplake==3.9.27
+</code></pre>
+<pre><code class="language-python">
+from langchain.embeddings.openai import OpenAIEmbeddings
+from langchain.vectorstores import DeepLake
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain.llms import OpenAI
+from langchain.chains import RetrievalQA
+
+llm = OpenAI(model="gpt-3.5-turbo-instruct", temperature=0)
+embeddings = OpenAIEmbeddings(model="text-embedding-ada-002")
+
+texts = [
+    "Napoleon Bonaparte was born in 15 August 1769",
+    "Louis XIV was born in 5 September 1638"
+]
+text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=0)
+docs = text_splitter.create_documents(texts)
+
+my_activeloop_org_id = "&lt;YOUR-ACTIVELOOP-ORG-ID&gt;"
+my_activeloop_dataset_name = "langchain_course_from_zero_to_hero"
+dataset_path = f"hub://{my_activeloop_org_id}/{my_activeloop_dataset_name}"
+db = DeepLake(dataset_path=dataset_path, embedding_function=embeddings)
+
+db.add_documents(docs)
+</code></pre>
+<p>Expected output: "Your Deep Lake dataset has been successfully created!"</p>
+<pre><code class="language-python">
+retrieval_qa = RetrievalQA.from_chain_type(
+	llm=llm,
+	chain_type="stuff",
+	retriever=db.as_retriever()
+)
+</code></pre>
+<pre><code class="language-python">
+from langchain.agents import initialize_agent, Tool
+from langchain.agents import AgentType
+
+tools = [
+    Tool(
+        name="Retrieval QA System",
+        func=retrieval_qa.run,
+        description="Useful for answering questions."
+    ),
+]
+
+agent = initialize_agent(
+	tools,
+	llm,
+	agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
+	verbose=True
+)
+</code></pre>
+<pre><code class="language-python">
+response = agent.run("When was Napoleone born?")
+print(response)
+</code></pre>
+<p>Sample output shows the agent using the Retrieval QA System to retrieve accurate information.</p>
+<p>Reloading existing vector stores and adding new data:</p>
+<pre><code class="language-python">
+db = DeepLake(dataset_path=dataset_path, embedding_function=embeddings)
+
+texts = [
+    "Lady Gaga was born in 28 March 1986",
+    "Michael Jeffrey Jordan was born in 17 February 1963"
+]
+text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=0)
+docs = text_splitter.create_documents(texts)
+
+db.add_documents(docs)
+</code></pre>
+<pre><code class="language-python">
+llm = OpenAI(model="gpt-3.5-turbo-instruct", temperature=0)
+
+retrieval_qa = RetrievalQA.from_chain_type(
+	llm=llm, chain_type="stuff", retriever=db.as_retriever()
+)
+
+tools = [
+    Tool(
+        name="Retrieval QA System",
+        func=retrieval_qa.run,
+        description="Useful for answering questions."
+    ),
+]
+
+agent = initialize_agent(
+	tools,
+	llm,
+	agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
+	verbose=True
+)
+</code></pre>
+<pre><code class="language-python">
+response = agent.run("When was Michael Jordan born?")
+print(response)
+</code></pre>
+</section>
+
+<section>
+<h2>Agents in LangChain</h2>
+<p>In LangChain, agents are high-level components that use language models to determine which actions to take and in what order. An action can either be using a tool and observing its output or returning it to the user.</p>
+<p>Several types of agents are available:</p>
+<ul>
+<li>zero-shot-react-description: uses ReAct framework based on tool description</li>
+<li>react-docstore: engages with docstore through ReAct framework</li>
+<li>self-ask-with-search: employs single tool for factual lookups</li>
+<li>conversational-react-description: designed for conversational situations with memory</li>
+</ul>
+<pre><code class="language-python">
+from langchain.llms import OpenAI
+from langchain.agents import AgentType
+from langchain.agents import load_tools
+from langchain.agents import initialize_agent
+from langchain.agents import Tool
+from langchain.utilities import GoogleSearchAPIWrapper
+</code></pre>
+<pre><code class="language-python">
+llm = OpenAI(model="gpt-3.5-turbo-instruct", temperature=0)
+</code></pre>
+<pre><code class="language-python">
+search = GoogleSearchAPIWrapper()
+</code></pre>
+<pre><code class="language-python">
+tools = [
+    Tool(
+        name = "google-search",
+        func=search.run,
+        description="useful for when you need to search google to answer questions about current events"
+    )
+]
+</code></pre>
+<pre><code class="language-python">
+agent = initialize_agent(tools,
+                         llm,
+                         agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
+                         verbose=True,
+                         max_iterations=6)
+</code></pre>
+<pre><code class="language-python">
+response = agent("What's the latest news about the Mars rover?")
+print(response['output'])
+</code></pre>
+</section>
+
+<section>
+<h2>Tools in LangChain</h2>
+<p>LangChain provides a variety of tools for agents to interact with the outside world. These tools can be used to create custom agents that perform various tasks.</p>
+<pre><code class="language-python">
+from langchain.llms import OpenAI
+from langchain.agents import Tool
+from langchain.utilities import GoogleSearchAPIWrapper
+from langchain.prompts import PromptTemplate
+from langchain.chains import LLMChain
+from langchain.agents import initialize_agent, AgentType
+</code></pre>
+<pre><code class="language-python">
+llm = OpenAI(model="gpt-3.5-turbo-instruct", temperature=0)
+
+prompt = PromptTemplate(
+    input_variables=["query"],
+    template="Write a summary of the following text: {query}"
+)
+
+summarize_chain = LLMChain(llm=llm, prompt=prompt)
+</code></pre>
+<pre><code class="language-python">
+search = GoogleSearchAPIWrapper()
+
+tools = [
+    Tool(
+        name="Search",
+        func=search.run,
+        description="useful for finding information about recent events"
+    ),
+    Tool(
+       name='Summarizer',
+       func=summarize_chain.run,
+       description='useful for summarizing texts'
+    )
+]
+</code></pre>
+<pre><code class="language-python">
+agent = initialize_agent(
+    tools,
+    llm,
+    agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
+    verbose=True
+)
+</code></pre>
+<pre><code class="language-python">
+response = agent("What's the latest news about the Mars rover? Then please summarize the results.")
+print(response['output'])
