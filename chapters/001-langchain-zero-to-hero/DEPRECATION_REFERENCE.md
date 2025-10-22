@@ -146,28 +146,52 @@ db = DeepLake(dataset_path=path, embedding_function=embeddings)
 db.add_documents(docs)
 ```
 
-## ✅ STEP 5: Vector Database (MODERN with Chroma)
+## ✅ STEP 5: Vector Database (MODERN v1.0 with Chroma)
 
 ```python
-# NEW - MODERN (with Chroma)
+# NEW - MODERN v1.0 (with Chroma)
+from langchain_chroma import Chroma
 from langchain_openai import OpenAIEmbeddings
-from langchain_community.vectorstores import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_core.documents import Document
 
+# Create embeddings
 embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
-db = Chroma.from_documents(
-    documents=docs,
-    embedding=embeddings,
+
+# Create documents
+texts = [
+    "Napoleon Bonaparte was born in 15 August 1769",
+    "Louis XIV was born in 5 September 1638"
+]
+text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=0)
+docs = text_splitter.create_documents(texts)
+
+# Create vector store with persistence
+vector_store = Chroma(
+    collection_name="historical_facts",
+    embedding_function=embeddings,
     persist_directory="./chroma_db"
 )
+
+# Add documents
+vector_store.add_documents(documents=docs)
+
+# Query
+results = vector_store.similarity_search("When was Napoleon born?", k=2)
+for doc in results:
+    print(doc.page_content)
+
+# Use as retriever
+retriever = vector_store.as_retriever(search_kwargs={"k": 2})
+docs = retriever.invoke("When was Napoleon born?")
 ```
 
 **Changes:**
-- Import from `langchain_openai` not `langchain.embeddings.openai`
-- Use Chroma instead of DeepLake (user preference + more popular)
-- Import from `langchain_community.vectorstores`
-- Use `text-embedding-3-small` (newer, better model)
+- Import from `langchain_chroma` (dedicated package, not community)
+- Use `text-embedding-3-small` (newer, better, cheaper than ada-002)
 - Import from `langchain_text_splitters` (new module)
+- Use `.similarity_search()` or `.as_retriever()` for querying
+- Persistent storage with `persist_directory`
 
 ---
 
@@ -202,53 +226,44 @@ agent = initialize_agent(
 response = agent.run("question")
 ```
 
-## ✅ STEP 6: Retrieval QA + Agents (MODERN)
+## ✅ STEP 6: Agents with Retrieval (MODERN v1.0)
 
 ```python
-# NEW - MODERN
-from langchain.chains import create_retrieval_chain
-from langchain.chains.combine_documents import create_stuff_documents_chain
-from langchain_core.prompts import ChatPromptTemplate
-from langchain.agents import create_react_agent, AgentExecutor
-from langchain_core.tools import tool
+# NEW - MODERN v1.0
+from langchain.agents import create_agent
+from langchain_openai import ChatOpenAI
 
-# Modern Retrieval Chain
-system_prompt = "Use the following context to answer questions: {context}"
-prompt = ChatPromptTemplate.from_messages([
-    ("system", system_prompt),
-    ("human", "{input}")
-])
+# Assume vector_store is already created from Step 5
+retriever = vector_store.as_retriever(search_kwargs={"k": 2})
 
-question_answer_chain = create_stuff_documents_chain(llm, prompt)
-rag_chain = create_retrieval_chain(db.as_retriever(), question_answer_chain)
+# Define retrieval tool as a simple function
+def search_knowledge_base(query: str) -> str:
+    """Search the knowledge base for historical facts."""
+    docs = retriever.invoke(query)
+    return "\n".join([doc.page_content for doc in docs])
 
-# Modern Agent with Tools
-@tool
-def retrieval_qa_tool(query: str) -> str:
-    """Useful for answering questions using the knowledge base."""
-    result = rag_chain.invoke({"input": query})
-    return result["answer"]
+# Create agent with v1.0 API (super simple!)
+agent = create_agent(
+    model="gpt-4o-mini",  # or use ChatOpenAI instance
+    tools=[search_knowledge_base],
+    system_prompt="You are a helpful assistant with access to historical facts. Use the search tool to answer questions accurately."
+)
 
-tools = [retrieval_qa_tool]
+# Use the agent
+response = agent.invoke({
+    "messages": [{"role": "user", "content": "When was Napoleon born?"}]
+})
 
-# Create agent
-from langchain import hub
-react_prompt = hub.pull("hwchase17/react")
-agent = create_react_agent(llm, tools, react_prompt)
-agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
-
-# Use agent
-response = agent_executor.invoke({"input": "question"})
-print(response["output"])
+print(response["messages"][-1].content)
 ```
 
 **Changes:**
-- `RetrievalQA.from_chain_type()` → `create_retrieval_chain()`
-- `initialize_agent()` → `create_react_agent()` + `AgentExecutor`
-- `Tool` class → `@tool` decorator
-- Use `ChatPromptTemplate` for retrieval
-- `.run()` → `.invoke()`
-- Pull prompt from hub: `hub.pull("hwchase17/react")`
+- `initialize_agent()` + `AgentExecutor` → `create_agent()` (v1.0 simplified API)
+- `RetrievalQA.from_chain_type()` → Just use `.as_retriever()` directly
+- Tools are just Python functions (no `@tool` decorator required)
+- Built on LangGraph automatically
+- Much simpler API: just pass model, tools, and system_prompt
+- Use `.invoke()` with messages format
 
 ---
 
@@ -268,54 +283,84 @@ tools = [
 ]
 ```
 
-## ✅ STEP 7: Multiple Tools (MODERN)
+## ✅ STEP 7: Multiple Tools with Agent (MODERN v1.0)
 
 ```python
-# NEW - MODERN
-from langchain_community.tools import DuckDuckGoSearchRun
-from langchain_core.tools import tool
+# NEW - MODERN v1.0
+from langchain.agents import create_agent
+from langchain_openai import ChatOpenAI
 
-# Use DuckDuckGo (no API key needed) or Tavily (better)
-search = DuckDuckGoSearchRun()
+# Define tools as simple Python functions
+def get_weather(city: str) -> str:
+    """Get the weather for a given city."""
+    # In real app, call weather API
+    return f"It's sunny in {city}!"
 
-@tool
-def web_search(query: str) -> str:
-    """Search the web for current information."""
-    return search.run(query)
+def calculate(expression: str) -> str:
+    """Calculate a mathematical expression."""
+    try:
+        result = eval(expression)
+        return f"The result is: {result}"
+    except:
+        return "Invalid expression"
 
-@tool
-def summarize_text(text: str) -> str:
-    """Summarize the given text."""
-    prompt = f"Summarize this: {text}"
-    return llm.invoke(prompt)
+def search_web(query: str) -> str:
+    """Search the web for information."""
+    # In real app, use Tavily or DuckDuckGo
+    return f"Search results for: {query}"
 
-tools = [web_search, summarize_text]
+# Create agent with multiple tools (v1.0 API)
+agent = create_agent(
+    model="gpt-4o-mini",
+    tools=[get_weather, calculate, search_web],
+    system_prompt="You are a helpful assistant. Use tools when needed to answer user questions."
+)
+
+# Use the agent
+response = agent.invoke({
+    "messages": [{"role": "user", "content": "What's 25 * 4 and what's the weather in Tokyo?"}]
+})
+
+print(response["messages"][-1].content)
 ```
 
 **Changes:**
-- Use `@tool` decorator instead of `Tool` class
-- GoogleSearchAPIWrapper → DuckDuckGoSearchRun (no API key) or TavilySearch
-- Import from `langchain_community.tools`
+- `initialize_agent()` → `create_agent()` (v1.0 simplified API)
+- Tools are just Python functions (no `@tool` decorator or `Tool` class needed)
+- `create_agent` automatically handles tool calling via LangGraph
+- Much cleaner and simpler code
+- Works with any model that supports tool calling
 
 ---
 
-## Summary of Key Changes
+## Summary of Key Changes (v1.0)
 
-| Concept | OLD | NEW |
-|---------|-----|-----|
-| **Imports** | `langchain.llms`, `langchain.embeddings` | `langchain_openai`, `langchain_community` |
+| Concept | OLD (HTML Guide) | NEW (v1.0 - 2025) |
+|---------|------------------|-------------------|
+| **Imports** | `langchain.llms`, `langchain.embeddings` | `langchain_openai`, `langchain_chroma` |
 | **Method Calls** | `.run()`, `.__call__()`, `.predict()` | `.invoke()` |
-| **Chains** | `LLMChain` | Pipe operator `\|` or `.invoke()` |
+| **Chains** | `LLMChain` | Pipe operator `\|` |
 | **Memory** | `ConversationChain` + `ConversationBufferMemory` | `RunnableWithMessageHistory` |
-| **Vector DB** | DeepLake | Chroma |
-| **Agents** | `initialize_agent()` | `create_react_agent()` + `AgentExecutor` |
-| **Tools** | `Tool(name=..., func=...)` | `@tool` decorator |
+| **Vector DB** | DeepLake | Chroma (`langchain_chroma`) |
+| **Agents** | `initialize_agent()` + `AgentExecutor` | `create_agent()` (v1.0) |
+| **Tools** | `Tool(name=..., func=...)` | Python functions (no decorator needed) |
 | **Embeddings** | `text-embedding-ada-002` | `text-embedding-3-small` |
 
 ---
 
-## Installation Requirements (Updated)
+## Installation Requirements (v1.0)
 
 ```bash
-pip install langchain langchain-openai langchain-community langchain-core chromadb tiktoken python-dotenv
+# Python 3.10+ required for v1.0
+pip install langchain langchain-openai langchain-chroma langchain-core tiktoken python-dotenv
+
+# Optional: For agents with memory
+pip install langgraph langgraph-checkpoint-sqlite
 ```
+
+## Important Notes
+
+- **Python 3.10+** required for LangChain v1.0
+- **LangGraph**: All agents built with `create_agent` use LangGraph under the hood
+- **Simpler API**: v1.0 focuses on simplicity - tools are just functions, agents are one-liners
+- **Migration**: Old code still works but shows deprecation warnings
