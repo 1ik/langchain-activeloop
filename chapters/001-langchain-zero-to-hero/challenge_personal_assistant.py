@@ -151,5 +151,3 @@ print(f"Answer: {res.content}")
 
 
 print("\n✓ Challenge complete!")
-
-

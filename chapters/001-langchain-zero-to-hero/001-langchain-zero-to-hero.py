@@ -141,3 +141,191 @@ print("\n✓ The AI remembers everything from this session!")
 
 
 
+# ============================================
+# STEP 5: Vector Database with Chroma
+# ============================================
+
+from langchain_chroma import Chroma
+from langchain_openai import OpenAIEmbeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter, CharacterTextSplitter
+
+# Step 5.1: Create sample documents about different topics
+documents = [
+    "Dolphins are highly intelligent marine mammals. They live in groups called pods and communicate using clicks and whistles.",
+    "Python is a popular programming language known for its simplicity and readability. It's widely used in data science and AI.",
+    "The Eiffel Tower is located in Paris, France. It was built in 1889 and stands 330 meters tall.",
+    "Climate change is causing global temperatures to rise. This leads to melting ice caps and rising sea levels.",
+    "Machine learning is a subset of artificial intelligence. It allows computers to learn from data without being explicitly programmed.",
+    "The Amazon rainforest produces 20% of the world's oxygen. It's home to millions of species of plants and animals.",
+    "Quantum computing uses quantum mechanics to process information. It has the potential to solve complex problems faster than classical computers.",
+    "Photosynthesis is the process by which plants convert sunlight into energy. It produces oxygen as a byproduct."
+]
+
+print("\n" + "="*50)
+print("STEP 5: Vector Database with Chroma")
+print("="*50)
+print(f"\n✓ Created {len(documents)} sample documents")
+print("Sample document:", documents[0][:50] + "...")
+
+
+# ============================================
+# STEP 5.2: CHUNKING EXPERIMENT - Method 1
+# RecursiveCharacterTextSplitter
+# ============================================
+
+print("\n" + "="*50)
+print("CHUNKING EXPERIMENT: Comparing Methods")
+print("="*50)
+
+file_path = "chapters/001-langchain-zero-to-hero/sample_mixed_document.txt"
+
+# Read the mixed-topic document
+with open(file_path, "r") as f:
+    text = f.read()
+
+print(f"\n📄 Document loaded: {len(text)} characters, {len(text.split())} words")
+print(f"First 150 chars: {text[:150]}...")
+
+# Settings
+CHUNK_SIZE = 200
+CHUNK_OVERLAP = 50
+
+print(f"\n⚙️ Settings: chunk_size={CHUNK_SIZE}, overlap={CHUNK_OVERLAP}")
+
+# METHOD 1: RecursiveCharacterTextSplitter
+print("\n" + "-"*50)
+print("METHOD 1: RecursiveCharacterTextSplitter")
+print("-"*50)
+print("Strategy: Splits by paragraph → line → word → char")
+
+recursive_splitter = RecursiveCharacterTextSplitter(
+    chunk_size=CHUNK_SIZE,
+    chunk_overlap=CHUNK_OVERLAP,
+    length_function=len
+)
+
+recursive_docs = recursive_splitter.create_documents([text])
+
+print(f"\n✓ Created {len(recursive_docs)} chunks")
+print("\nFirst 3 chunks:")
+
+for i, doc in enumerate(recursive_docs[:3]):
+    print(f"\n-- chunk {i+1} ({len(doc.page_content)} chars) ---")
+    print(doc.page_content)
+
+
+# METHOD 2: CharacterTextSplitter
+print("\n" + "-"*50)
+print("METHOD 2: CharacterTextSplitter (separator='\\n\\n')")
+print("-"*50)
+
+print("Strategy: Splits ONLY by double newlines (paragraphs)")
+print("Note: May create chunks larger than chunk_size if paragraphs are long")
+
+char_splitter = CharacterTextSplitter(
+    separator="\n\n",  # Only split by paragraph breaks
+    chunk_size=CHUNK_SIZE,
+    chunk_overlap=CHUNK_OVERLAP,
+    length_function=len,
+)
+
+char_docs = char_splitter.create_documents([text])
+print(f"\n✓ Created {len(char_docs)} chunks")
+print("\nFirst 3 chunks:")
+
+for i, doc in enumerate(char_docs):
+    print(f"\n--- Chunk {i+1} ({len(doc.page_content)} chars) ---")
+    if len(doc.page_content) > 200:
+      print(doc.page_content[:200] + "...")
+    else:
+      print(doc.page_content)
+
+
+# METHOD 3: TokenTextSplitter
+print("\n" + "-"*50)
+print("METHOD 3: TokenTextSplitter")
+print("-"*50)
+print("Strategy: Splits by TOKENS (not characters)")
+print("Note: chunk_size=200 means 200 TOKENS, not 200 characters")
+print("Tokens ≈ words (1 token ≈ 4 characters for English)")
+
+from langchain_text_splitters import TokenTextSplitter
+
+token_splitter = TokenTextSplitter(
+    chunk_size=CHUNK_SIZE,  # 200 TOKENS (not chars!)
+    chunk_overlap=CHUNK_OVERLAP,
+)
+
+token_docs = token_splitter.create_documents([text])
+print(f"\n✓ Created {len(token_docs)} chunks")
+print("\nFirst 3 chunks:")
+
+for i, doc in enumerate(token_docs[:3]):
+    print(f"\n--- chunk {i+1} ({len(doc.page_content)} chars, ~{len(doc.page_content)//4} tokens)")
+    # Show first 200 chars if chunk is long
+    if len(doc.page_content) > 200:
+        print(doc.page_content[:200] + "...")
+    else:
+        print(doc.page_content)
+
+print("\n" + "-"*50)
+print("METHOD 4: MarkdownHeaderTextSplitter")
+print("-"*50)
+print("Strategy: Splits by markdown headers (# and ##)")
+print("Note: Our document doesn't use # markdown syntax, so this won't split well")
+
+from langchain_text_splitters import MarkdownHeaderTextSplitter
+
+headers_to_split_on = [
+    ("#", "Header 1"),
+    ("##", "Header 2")
+]
+
+markdown_splitter = MarkdownHeaderTextSplitter(
+    headers_to_split_on=headers_to_split_on
+)
+
+markdown_docs = markdown_splitter.split_text(text);
+
+if len(markdown_docs) == 1:
+    print("⚠️ Only 1 chunk - our document doesn't have # markdown headers!")
+    print("This splitter works best with files that have # and ## syntax")
+else:
+    print("\nFirst 3 chunks:")
+    for i, doc in enumerate(markdown_docs[:3]):
+        print(f"\n--- Chunk {i+1} ---")
+        print(f"Metadata: {doc.metadata}")
+        print(f"Content ({len(doc.page_content)} chars):")
+        if len(doc.page_content) > 200:
+            print(doc.page_content[:200] + "...")
+        else:
+            print(doc.page_content)
+
+# METHOD 5: SemanticChunker (ADVANCED - Uses AI)
+print("\n" + "-"*50)
+print("METHOD 5: SemanticChunker (Agentic/AI-Based)")
+print("-"*50)
+print("Strategy: Uses embeddings to detect topic changes and split intelligently")
+print("Note: This requires API calls to OpenAI (costs money, but very smart!)")
+
+from langchain_experimental.text_splitter import SemanticChunker
+from langchain_openai import OpenAIEmbeddings
+
+semantic_splitter = SemanticChunker(
+    OpenAIEmbeddings(),
+    breakpoint_threshold_type="percentile" #split when topic similarity drops
+)
+
+print("\n⏳ Analyzing document semantics (calling OpenAI API)...")
+semantic_docs = semantic_splitter.create_documents([text])
+
+print(f"\n✓ Created {len(semantic_docs)} chunks (based on topic changes)")
+print("\nFirst 3 chunks:")
+
+for i, doc in enumerate(semantic_docs[:3]):
+    print(f"\n--- Chunk {i+1} ({len(doc.page_content)} chars) ---")
+    # Show first 300 chars for semantic chunks (they're usually bigger)
+    if len(doc.page_content) > 300:
+        print(doc.page_content[:300] + "...")
+    else:
+        print(doc.page_content)
